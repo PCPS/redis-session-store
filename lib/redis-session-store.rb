@@ -67,10 +67,10 @@ class RedisSessionStore < ActionDispatch::Session::AbstractStore
 
     if redis.is_a?(ConnectionPool)
       redis.with do |conn|
-        !!(value && !value.empty? && conn.exists(prefixed(value)))
+        !!(value && !value.empty? && key_exists?(conn, value))
       end
     else
-      !!(value && !value.empty? && redis.exists(prefixed(value)))
+      !!(value && !value.empty? && key_exists?(redis, value))
     end
 
 
@@ -78,6 +78,16 @@ class RedisSessionStore < ActionDispatch::Session::AbstractStore
     on_redis_down.call(e, env, value) if on_redis_down
 
     true
+  end
+
+  def key_exists?(conn, value)
+    if conn.respond_to?(:exists?)
+      # added in redis gem v4.2
+      conn.exists?(prefixed(value))
+    else
+      # older method, will return an integer starting in redis gem v4.3
+      conn.exists(prefixed(value))
+    end
   end
 
   def verify_handlers!
